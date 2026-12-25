@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: PetScore
+## Notes: Rates hunter pets for tanking, damage, solo and PvP, and marks beasts that teach an ability you lack.
+## Notes-ruRU: Оценивает питомцев охотника для танкования, урона, соло и PvP и отмечает зверей с невыученной способностью.
+## Version: 0.9.0
+## Category: Hunter
+## SavedVariables: PetScoreDB
+## SavedVariablesPerCharacter: PetScoreCharDB
+## IconTexture: Interface\Icons\Ability_Hunter_BeastTaming
+## AddonCompartmentFunc: PetScore_OnCompartmentClick
+## X-Curse-Project-ID: 1902008
+## X-License: MIT
+
+Locale.lua
+Data.lua
+Score.lua
+Core.lua
+Card.lua
+PetXP.lua
+Observe.lua
+Window.lua
+Zone.lua
+Options.lua

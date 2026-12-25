@@ -1,0 +1,35 @@
+name: Update pet data
+# Twice a week: fetch the sources, rebuild, test, and open a pull request with
+# a readable report. Nothing reaches players until the pull request is merged.
+on:
+  schedule:
+    - cron: "17 5 * * 1,4"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r tools/requirements.txt
+      - run: python tools/update_data.py --release
+      - run: python tools/test_addon.py
+      - name: Open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then echo "No changes."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C data-update
+          git commit -am "Update pet data"
+          git push -f origin data-update
+          if [ -n "$(gh pr list --head data-update --state open --json number --jq '.[].number')" ]; then
+            gh pr edit data-update --body-file data-report.md
+          else
+            gh pr create --head data-update --title "Update pet data" --body-file data-report.md
+          fi

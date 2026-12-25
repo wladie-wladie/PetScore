@@ -1,0 +1,32 @@
+name: Release
+# A new version number in PetScore.toc on main is tested, tagged, packaged and
+# uploaded to CurseForge. An unchanged version number does nothing.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: version
+        run: |
+          v="v$(sed -n 's/^## Version: *//p' PetScore.toc | tr -d '\r')"
+          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then echo "new=" >> "$GITHUB_OUTPUT"; else echo "new=$v" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r tools/requirements.txt && python tools/test_addon.py
+      - if: steps.version.outputs.new
+        env:
+          VERSION: ${{ steps.version.outputs.new }}
+        run: git tag "$VERSION" && git push origin "$VERSION"
+      - if: steps.version.outputs.new
+        uses: BigWigsMods/packager@v2.7.0
+        with:
+          args: -g forever
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
