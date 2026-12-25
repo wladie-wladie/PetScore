@@ -1,30 +1,46 @@
 name: Release
-# A new version number in PetScore.toc on main is tested, tagged, packaged and
-# uploaded to CurseForge. An unchanged version number does nothing.
+# 1. A new version number in PetScore.toc on main is tested and tagged.
+# 2. The tag starts this workflow again, which packs it and uploads it to CurseForge.
+# The packager only works on a tag's own run, hence two steps. An unchanged
+# version number does nothing.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 jobs:
-  release:
+  tag:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - id: version
-        run: |
-          v="v$(sed -n 's/^## Version: *//p' PetScore.toc | tr -d '\r')"
-          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then echo "new=" >> "$GITHUB_OUTPUT"; else echo "new=$v" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r tools/requirements.txt && python tools/test_addon.py
-      - if: steps.version.outputs.new
+      - name: Tag a new version and start its release
         env:
-          VERSION: ${{ steps.version.outputs.new }}
-        run: git tag "$VERSION" && git push origin "$VERSION"
-      - if: steps.version.outputs.new
-        uses: BigWigsMods/packager@v2.7.0
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v$(sed -n 's/^## Version: *//p' PetScore.toc | tr -d '\r')"
+          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then echo "$v is already released."; exit 0; fi
+          git tag "$v"
+          git push origin "$v"
+          gh workflow run release.yml --ref "$v"
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: The CurseForge key is there
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: |
+          if [ -z "$CF_API_KEY" ]; then echo "::error::Add the repository secret CF_API_KEY, then run this workflow again on the tag."; exit 1; fi
+      - uses: BigWigsMods/packager@v2.7.0
         with:
           args: -g forever
         env:
