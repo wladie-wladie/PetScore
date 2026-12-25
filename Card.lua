@@ -137,6 +137,10 @@ local function str(x, y, w, text, c, align, f, wrap)
     return s
 end
 
+local function textWidth(s)
+    return read(s.GetUnboundedStringWidth, s) or read(s.GetStringWidth, s) or 0
+end
+
 local function ability(y, id, name, c, glow, note, detailed)
     local icon = tex(PAD, y, 20, 20, 1)
     icon:SetTexture(C_Spell and read(C_Spell.GetSpellTexture, id) or 134400)
@@ -149,8 +153,18 @@ local function ability(y, id, name, c, glow, note, detailed)
     else
         icon:SetVertexColor(0.62, 0.62, 0.62, 1)
     end
-    str(PAD + 29, y + 4, W - PAD * 2 - 29, name, c, "LEFT", font("text", 12))
-    if note then str(PAD + 29, y + 5, W - PAD * 2 - 29, note, c == WHITE and glow or DIM, "RIGHT", font("text", 10)) end
+    local room = W - PAD * 2 - 29
+    local title = str(PAD + 29, y + 4, room, name, c, "LEFT", font("text", 12))
+    if note then
+        local mark = str(PAD + 29, y + 5, room, note, c == WHITE and glow or DIM, "RIGHT", font("text", 10))
+        -- A long name keeps its line, the note moves below it.
+        if textWidth(title) + textWidth(mark) + 8 > room then
+            mark:ClearAllPoints()
+            mark:SetPoint("TOPLEFT", card, "TOPLEFT", PAD + 29, -(y + 19))
+            mark:SetJustifyH("LEFT")
+            y = y + 12
+        end
+    end
     y = y + 26
     if detailed then
         local text = C_Spell and read(C_Spell.GetSpellDescription, id)
@@ -252,8 +266,8 @@ local function draw(which, detailed)
     -- A fresh tame: what the hunter is still picking up from the own pet.
     if d.kind == "OWN" and ns.pet then
         for id in pairs(ns.pet.learning) do
-            y = ability(y, id, ns.SpellLabel(id), WHITE, STATUS.LEARNING[2], L.CHIP_LEARNING, detailed)
-            str(PAD + 29, y - 5, W - PAD * 2 - 29, L.LEARN_HOW, SOFT, "LEFT", font("text", 10))
+            y = ability(y, id, ns.SpellLabel(id), WHITE, STATUS.LEARNING[2], nil, detailed)
+            str(PAD + 29, y - 5, W - PAD * 2 - 29, L.LEARN_HOW, STATUS.LEARNING[2], "LEFT", font("text", 10))
             y = y + 14
             if ns.ranks[id][1] == own then own = nil end
         end

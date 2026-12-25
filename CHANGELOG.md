@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3 (2026-12-25)
+
+- Long ability names no longer run into the note next to them.
+
 ## 0.9.2 (2026-12-25)
 
 - Above beasts only the icon of an ability you have not learned yet. The star for the best beasts is a separate setting, off by default, and much smaller.

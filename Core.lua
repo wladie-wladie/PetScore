@@ -1,6 +1,6 @@
 local _, ns = ...
 local L = ns.L
-ns.VERSION = "0.9.2"
+ns.VERSION = "0.9.3"
 
 local isSecret = issecretvalue or function() return false end
 

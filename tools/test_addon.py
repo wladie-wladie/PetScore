@@ -149,7 +149,7 @@ X('units.player.level=19 units.pet=nil pets={} playerSpells={}'); ns.char.known=
 X('units.nameplate5={id=1797,level=12,fam=4,fname="Медведь"} units.target={id=1797,level=12,fam=4,fname="Медведь"}'); ev('NAME_PLATE_UNIT_ADDED','nameplate5'); ev('PLAYER_TARGET_CHANGED'); err()
 sw=1264494; ic=lambda:bool(sh(5) and L.eval('plates.nameplate5.PetScoreIcon.icon.shown')); assert ic() and 'новое' in tt() or 'для других' in tt()
 X('units.pet={level=12,fam=4,fname="Медведь",controlled=true} pets={2649,1264494}'); ev('UNIT_PET','player'); err(); assert not ic() and 'изучается' in tt(), tt()
-X('units.target=units.pet'); ev('PLAYER_TARGET_CHANGED'); err(); print('own learning',tt()); assert 'изучается' in tt()
+X('units.target=units.pet'); ev('PLAYER_TARGET_CHANGED'); err(); print('own learning',tt()); assert 'изучается: сражайтесь вместе' in tt()
 X('units.target={id=1797,level=12,fam=4,fname="Медведь"}'); ev('PLAYER_TARGET_CHANGED'); ev('CHAT_MSG_SYSTEM','Вы выучили: |cff71d5ff|Hspell:1264727:0|h[Размах]|h|r.'); err(); assert ns.char.known[sw] and 'изучается' not in tt() and not ic()
 X('units.pet={level=12,fam=2,fname="Кошка",controlled=true} pets={2649}'); ev('UNIT_PET','player'); assert not ic(), 'learned stays learned with another pet'
 # a burst: the late event wins, nothing is lost
