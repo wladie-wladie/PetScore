@@ -1,6 +1,6 @@
 local _, ns = ...
 local L = ns.L
-ns.VERSION = "0.9.1"
+ns.VERSION = "0.9.2"
 
 local isSecret = issecretvalue or function() return false end
 
@@ -274,7 +274,7 @@ local function showIcon(unit)
         if st == "PET" then break end
     end
     local v = ns.Verdict(family, beast[5], beast)
-    local isBest = v and v.bis[1]
+    local isBest = ns.db.star and v and v.bis[1]
     if not (pick or isBest) then return end
     local plate = C_NamePlate and read(C_NamePlate.GetNamePlateForUnit, unit)
     if not plate then return end
@@ -283,7 +283,8 @@ local function showIcon(unit)
         f = CreateFrame("Frame", nil, plate)
         f:SetHeight(22)
         f.star = f:CreateTexture(nil, "ARTWORK")
-        f.star:SetSize(18, 18)
+        f.star:SetSize(10, 10)
+        f.star:SetAlpha(0.55)
         f.star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
         f.icon = f:CreateTexture(nil, "ARTWORK")
         f.icon:SetSize(20, 20)
@@ -302,10 +303,10 @@ local function showIcon(unit)
         f:ClearAllPoints()
         f:SetPoint("BOTTOM", plate, "TOP", 0, 2)
     end
-    -- A star for the best beast, a glowing icon for a new ability. Nothing else.
+    -- The icon of an ability not learned yet; a star for the best beast only if wanted.
     local x = 0
     f.star:SetShown(isBest and true or false)
-    if isBest then f.star:ClearAllPoints(); f.star:SetPoint("LEFT", 0, 0); x = 22 end
+    if isBest then f.star:ClearAllPoints(); f.star:SetPoint("LEFT", 0, 0); x = 13 end
     f.icon:SetShown(pick ~= nil); f.glow:SetShown(pick ~= nil)
     if pick then
         f.icon:SetTexture(C_Spell and read(C_Spell.GetSpellTexture, pick) or 132162)
@@ -436,6 +437,7 @@ frame:SetScript("OnEvent", guarded(function(_, event, arg, _, spell)
         ns.db, ns.char = PetScoreDB, PetScoreCharDB
         if ns.db.tooltip == nil then ns.db.tooltip = true end
         if ns.db.icons == nil then ns.db.icons = true end
+        if ns.db.star == nil then ns.db.star = false end
         if ns.db.target == nil then ns.db.target = true end
         if ns.db.zone == nil then ns.db.zone = true end
         if ns.db.peek == nil then ns.db.peek = true end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2 (2026-12-25)
+
+- Above beasts only the icon of an ability you have not learned yet. The star for the best beasts is a separate setting, off by default, and much smaller.
+
 ## 0.9.1 (2026-12-25)
 
 - A newly learned ability shows on all beasts at once, an update could be missed before.

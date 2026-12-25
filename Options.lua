@@ -11,6 +11,7 @@ local function switches()
         { "target", L.TARGET_CARD, L.OPT_TARGET, ns.UpdateTarget },
         { "tooltip", L.TOOLTIP, L.OPT_TOOLTIP, ns.HideCard },
         { "icons", L.ICONS, L.OPT_ICONS, ns.RefreshIcons },
+        { "star", L.OPT_STAR_NAME, L.OPT_STAR, ns.RefreshIcons, false },
         { "zone", L.ZONE_CARD, L.OPT_ZONE, ns.UpdateZone },
         { "peek", L.OPT_PEEK_NAME, L.OPT_PEEK, nil },
         { "xp", L.XP_BAR, L.OPT_XP, ns.UpdateXP },
@@ -21,7 +22,7 @@ function ns.BuildOptions()
     if ns.optionsID or not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting) then return end
     local category, layout = Settings.RegisterVerticalLayoutCategory("PetScore")
     for _, o in ipairs(switches()) do
-        local setting = Settings.RegisterAddOnSetting(category, "PetScore_" .. o[1], o[1], ns.db, Settings.VarType.Boolean, o[2], true)
+        local setting = Settings.RegisterAddOnSetting(category, "PetScore_" .. o[1], o[1], ns.db, Settings.VarType.Boolean, o[2], o[5] ~= false)
         if o[4] then setting:SetValueChangedCallback(function() pcall(o[4]) end) end
         Settings.CreateCheckbox(category, setting, o[3])
     end

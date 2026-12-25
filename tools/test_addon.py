@@ -180,8 +180,15 @@ X('MAPOPEN=1411 WorldMapFrame:OnMapChanged()'); assert not vis(), 'no pins on ot
 X('WorldMapFrame:Hide() WorldMapFrame.s.OnHide() MAPOPEN=1413 WorldMapFrame:Show()'); assert 1<=len(vis())<=5, 'one pin per beast'
 X('MAP=nil'); ev('ZONE_CHANGED_NEW_AREA'); err(); assert not L.eval('PetScoreZoneButton').shown and not zc.shown
 X('MAP=1413 SlashCmdList.PETSCORE("zone")'); assert not L.eval('PetScoreZoneButton').shown; X('SlashCmdList.PETSCORE("zone")'); assert L.eval('PetScoreZoneButton').shown; err()
+# above beasts: only what is not learned; the star only if switched on
+X('units.player.level=30 units.pet=nil playerSpells={} units.nameplate6={id=5286+0,level=25,fam=1} units.nameplate6={id=2384,level=23,fam=2,fname="Кошка"}'); teach=[i for i in ns.beasts[2384][8].values()]; assert teach
+ns.char.known=L.table(); ev('UNIT_PET','player'); ev('NAME_PLATE_UNIT_ADDED','nameplate6'); err(); assert sh(6) and not L.eval('plates.nameplate6.PetScoreIcon.star.shown')
+for i in teach: ns.char.known[i]=True
+ev('SPELLS_CHANGED'); assert not sh(6), 'learned: nothing above the beast'
+ns.db.star=True; ns.RefreshIcons(); assert sh(6) and L.eval('plates.nameplate6.PetScoreIcon.star.shown'); ns.db.star=False; ns.RefreshIcons(); assert not sh(6)
+X('units.nameplate6=nil'); ev('NAME_PLATE_UNIT_REMOVED','nameplate6')
 # settings panel
-assert L.eval('REG and SLIDER and #BTN==2') and len(list(L.eval('OPTS')))==7
+assert L.eval('REG and SLIDER and #BTN==2') and len(list(L.eval('OPTS')))==8
 def setv(k,v): X(f'OPTS.{k}.t.{k}={v} OPTS.{k}.f()'); err()
 setv('zone','false'); assert not L.eval('PetScoreZoneButton').shown; setv('zone','true'); assert L.eval('PetScoreZoneButton').shown
 X('units.target={id=2384,level=15,fam=2,fname="Кошка",speed=1.2}'); ev('PLAYER_TARGET_CHANGED'); assert T().shown; setv('target','false'); assert not T().shown; setv('target','true'); assert T().shown
