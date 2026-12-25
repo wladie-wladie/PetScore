@@ -166,8 +166,8 @@ X('SHIFT=false units.player.level=17 units.pet={level=17,fam=5,fname="Кабан
 for m,pf in ((1413,5),(1413,11),(1421,11)):
     lst=ns.Better(m,17,L.table(family=pf,speed=2),5)[0]; print(m,pf,[(g.beast[1],g.beast[3],g.rare,g.role,g.value,ns.spots[g.id][m][:6]) for g in lst.values()])
     assert all(g.value>=5 and g.beast[3]<=17 for g in lst.values())
-zc=L.eval('PetScoreZoneCard'); zt=lambda:[x.text for x in zc.pool.str.values() if x.shown]; print(zt()); assert L.eval('PetScoreZoneButton').shown
-zb=L.eval('PetScoreZoneButton')
+zc=L.eval('PetScoreZoneCard'); zt=lambda:[x.text for x in zc.pool.str.values() if x.shown]; assert L.eval('PetScoreZoneButton').shown and not zc.shown, 'closed until clicked'
+zb=L.eval('PetScoreZoneButton'); zb.s.OnClick(zb); assert zc.shown; zb.s.OnClick(zb); assert not zc.shown; X('MAP=1421'); ev('ZONE_CHANGED_NEW_AREA'); assert not zc.shown; X('MAP=1413'); ev('ZONE_CHANGED_NEW_AREA'); err(); assert not zc.shown; zb.s.OnClick(zb); assert zc.shown
 X('UIParent={GetWidth=function() return 1600 end,GetHeight=function() return 900 end} BX,BY=1500,800 function PetScoreZoneButton:GetCenter() return BX,BY end function PetScoreZoneButton:GetLeft() return BX-15 end function PetScoreZoneButton:GetTop() return BY+15 end')
 zb.s.OnDragStart(zb)
 for bx,by,mine,to in ((1500,800,'TOPRIGHT','TOPLEFT'),(20,800,'TOPLEFT','TOPRIGHT'),(20,20,'BOTTOMLEFT','BOTTOMRIGHT'),(1590,20,'BOTTOMRIGHT','BOTTOMLEFT')):
@@ -176,9 +176,23 @@ zb.s.OnDragStop(zb); err(); assert zb.s.OnUpdate is None and list(ns.db.zonePos.
 X('SlashCmdList.PETSCORE("reset")'); assert ns.db.zonePos is None
 rows=[f for f in L.eval('frames').values() if f.g and f.ty=='Button']; rows[0].s.OnEnter(rows[0]); err(); assert L.eval('PetScoreCard').shown; rows[0].s.OnLeave(rows[0]); rows[0].s.OnClick(rows[0]); err(); print('way',list(L.eval('WAY').values()))
 vis=lambda:[f for f in L.eval('frames').values() if f.g and f.ty=='Frame' and f.shown]; assert vis() and all(f.g.id==rows[0].g.id for f in vis()), 'only places of the picked beast'
+for lv in (17,60):
+    top={(r,g.beast[2]):g for r in (1,2,3,4) for g in ns.BestInGame(r,lv,5).values()}
+    assert top[1,4].beast[1]==top[3,4].beast[1]=='Mystmane' and top[2,2].beast[5]==1, 'equal in the role: the stronger overall, at any level'
 X('MAPOPEN=1411 WorldMapFrame:OnMapChanged()'); assert not vis(), 'no pins on other maps'
 X('WorldMapFrame:Hide() WorldMapFrame.s.OnHide() MAPOPEN=1413 WorldMapFrame:Show()'); assert 1<=len(vis())<=5, 'one pin per beast'
-X('MAP=nil'); ev('ZONE_CHANGED_NEW_AREA'); err(); assert not L.eval('PetScoreZoneButton').shown and not zc.shown
+X('MAP=nil'); ev('ZONE_CHANGED_NEW_AREA'); err(); assert L.eval('PetScoreZoneButton').shown and L.eval('PetScoreZoneButton').count.text==''
+X('WorldMapFrame:Hide() WorldMapFrame.s.OnHide()')
+# best of the whole game: opens by itself where the zone has nothing, one family per row
+if zc.shown: zb.s.OnClick(zb)
+zb.s.OnClick(zb); err(); assert zc.shown and 'BIS' in zt()
+for r in (1,2,3,4):
+    t=zc.roles[r]; t.s.OnClick(t); err(); gl=[g for g in ns.BestInGame(r,17,5).values()]; print(ns.ROLES[r],zt())
+    assert len(gl)==5 and gl[0].score==100 and len({g.beast[2] for g in gl})==5 and [g.score for g in gl]==sorted([g.score for g in gl],reverse=True)
+    assert len([f for f in L.eval('frames').values() if f.g and f.ty=='Button' and f.shown])==5
+g=[f for f in L.eval('frames').values() if f.g and f.ty=='Button' and f.shown][2]; g.s.OnEnter(g); g.s.OnLeave(g); g.s.OnClick(g); err()
+assert L.eval('MAPOPEN')==g.g.map and L.eval('WAY')[1]==g.g.map and vis() and all(f.g.id==g.g.id for f in vis())
+X('WorldMapFrame:Hide() WorldMapFrame.s.OnHide()'); t=zc.tabs[1]; t.s.OnClick(t); err(); assert 'Здесь никого лучше вашего питомца' in zt() and not zc.roles[1].shown; zb.s.OnClick(zb)
 X('MAP=1413 SlashCmdList.PETSCORE("zone")'); assert not L.eval('PetScoreZoneButton').shown; X('SlashCmdList.PETSCORE("zone")'); assert L.eval('PetScoreZoneButton').shown; err()
 # above beasts: only what is not learned; the star only if switched on
 X('units.player.level=30 units.pet=nil playerSpells={} units.nameplate6={id=5286+0,level=25,fam=1} units.nameplate6={id=2384,level=23,fam=2,fname="Кошка"}'); teach=[i for i in ns.beasts[2384][8].values()]; assert teach
@@ -188,7 +202,7 @@ ev('SPELLS_CHANGED'); assert not sh(6), 'learned: nothing above the beast'
 ns.db.star=True; ns.RefreshIcons(); assert sh(6) and L.eval('plates.nameplate6.PetScoreIcon.star.shown'); ns.db.star=False; ns.RefreshIcons(); assert not sh(6)
 X('units.nameplate6=nil'); ev('NAME_PLATE_UNIT_REMOVED','nameplate6')
 # settings panel
-assert L.eval('REG and SLIDER and #BTN==2') and len(list(L.eval('OPTS')))==8
+assert L.eval('REG and SLIDER and #BTN==2') and len(list(L.eval('OPTS')))==7
 def setv(k,v): X(f'OPTS.{k}.t.{k}={v} OPTS.{k}.f()'); err()
 setv('zone','false'); assert not L.eval('PetScoreZoneButton').shown; setv('zone','true'); assert L.eval('PetScoreZoneButton').shown
 X('units.target={id=2384,level=15,fam=2,fname="Кошка",speed=1.2}'); ev('PLAYER_TARGET_CHANGED'); assert T().shown; setv('target','false'); assert not T().shown; setv('target','true'); assert T().shown

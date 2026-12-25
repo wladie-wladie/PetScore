@@ -1,14 +1,15 @@
 local _, ns = ...
 local L, ui, read = ns.L, ns.ui, ns.read
 
--- Who lives here that is better than the pet. A small button at the minimap carries the
--- number, a click opens the list, a click on a beast shows its places on the map.
-local W, PAD, ROW, MAX = 240, 13, 34, 5
+-- Who lives here that is better than the pet, and the best pets of the whole game. A small
+-- button at the minimap carries the number, only a click opens the list, a click on a beast shows its places on the map.
+local W, PAD, ROW, TALL, MAX = 240, 13, 34, 46, 5
+local TAB = (W - PAD * 2) / 4
 local RARE = { 0.62, 0.80, 1 }
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local button, card, rows = nil, nil, {}
 local zone, list, compared, selected = nil, {}, false, nil
-local seen = {}
+local game, role = false, 1 -- the open tab, the role chosen on "BIS"
 local lastKey
 
 -- The zone the player is in; caves and houses belong to the zone around them.
@@ -46,8 +47,9 @@ local function levels(b) return b[3] == b[4] and tostring(b[3]) or b[3] .. "-" .
 -- Way to the nearest place ----------------------------------------------------------
 local arrow
 local function guide(g)
-    local spots, pick, best = ns.Spots(g.id, zone), nil, nil
-    local pos = read(C_Map.GetPlayerMapPosition, zone, "player")
+    local map = g.map or zone
+    local spots, pick, best = ns.Spots(g.id, map), nil, nil
+    local pos = read(C_Map.GetPlayerMapPosition, map, "player")
     local px, py
     if type(pos) == "table" then px, py = read(pos.GetXY, pos) end
     for _, s in ipairs(spots) do
@@ -58,10 +60,10 @@ local function guide(g)
     local tomtom = _G.TomTom
     if type(tomtom) == "table" and tomtom.AddWaypoint then
         if arrow and tomtom.RemoveWaypoint then pcall(tomtom.RemoveWaypoint, tomtom, arrow) end
-        local ok, uid = pcall(tomtom.AddWaypoint, tomtom, zone, pick[1], pick[2], { title = ns.BeastName(g.id, g.beast), from = "PetScore", persistent = false })
+        local ok, uid = pcall(tomtom.AddWaypoint, tomtom, map, pick[1], pick[2], { title = ns.BeastName(g.id, g.beast), from = "PetScore", persistent = false })
         arrow = ok and uid or nil
-    elseif C_Map.SetUserWaypoint and UiMapPoint and read(C_Map.CanSetUserWaypointOnMap, zone) then
-        pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(zone, pick[1], pick[2]))
+    elseif C_Map.SetUserWaypoint and UiMapPoint and read(C_Map.CanSetUserWaypointOnMap, map) then
+        pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(map, pick[1], pick[2]))
         if C_SuperTrack then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
     end
 end
@@ -82,15 +84,16 @@ local function drawPins()
     for _, p in ipairs(pins) do p:Hide() end
     if not (WorldMapFrame and WorldMapFrame:IsShown() and ns.db.zone) then return end
     local canvas = read(WorldMapFrame.GetCanvas, WorldMapFrame)
-    if not canvas or #list == 0 or read(WorldMapFrame.GetMapID, WorldMapFrame) ~= zone then return end
+    -- Without a pick the beasts of the zone, else the places of the picked one.
+    local shown, map = selected and { selected } or list, selected and selected.map or zone
+    if not canvas or not map or #shown == 0 or read(WorldMapFrame.GetMapID, WorldMapFrame) ~= map then return end
     local w, h, scale = read(canvas.GetWidth, canvas), read(canvas.GetHeight, canvas), read(WorldMapFrame.GetCanvasScale, WorldMapFrame) or 1
     if type(w) ~= "number" or type(h) ~= "number" then return end
     local n = 0
-    for _, g in ipairs(list) do
-        local chosen = selected == g.id
-        for i, s in ipairs(ns.Spots(g.id, zone)) do
+    for _, g in ipairs(shown) do
+        for i, s in ipairs(ns.Spots(g.id, map)) do
             -- One pin per beast; all places only for the one that was picked.
-            if chosen or (i == 1 and not selected) then
+            if selected or i == 1 then
                 n = n + 1
                 local p = pins[n]
                 if not p then
@@ -128,40 +131,82 @@ local function hookMap()
 end
 
 local function openMap(g)
-    selected = g.id
+    if g.score and not g.map then return end -- lives in a dungeon, no place to show
+    g.map = g.map or zone
+    selected = g
     guide(g)
     -- Opening the game's map is not allowed to addons in combat.
     if not read(InCombatLockdown) then
-        if OpenWorldMap then pcall(OpenWorldMap, zone) elseif ToggleWorldMap and not WorldMapFrame:IsShown() then pcall(ToggleWorldMap) end
+        if OpenWorldMap then pcall(OpenWorldMap, g.map or zone) elseif ToggleWorldMap and not WorldMapFrame:IsShown() then pcall(ToggleWorldMap) end
     end
     hookMap()
     pcall(drawPins)
 end
 
 -- The list --------------------------------------------------------------------------------
-local function drawCard()
-    ui.begin(card)
-    ui.fade(3, 3, W - 6, 46, ui.GOLD, 0.14, 0)
-    ui.str(PAD, 10, W - PAD * 2, mapName(zone), ui.GOLD, "LEFT", ui.font("title", 16))
-    ui.str(PAD, 30, W - PAD * 2, compared and L.ZONE_BETTER or L.ZONE_BEST, ui.SOFT, "LEFT", ui.font("text", 11))
-    ui.line(50)
-    local y = 56
-    for i = 1, MAX do
-        local g, r = list[i], rows[i]
-        r:SetShown(g ~= nil)
-        r.g = g
-        if g then
-            local c = g.rare and RARE or { 0.78, 0.60, 0.27 }
-            r.ring:SetColorTexture(c[1], c[2], c[3], 1)
-            r.face:SetTexture(ui.familyIcon[g.beast[2]] or 134400)
-            ui.str(PAD + 34, y + 4, 128, ns.BeastName(g.id, g.beast), g.rare and RARE or ui.WHITE, "LEFT", ui.font("text", 12))
-            ui.str(PAD + 34, y + 19, 128, (g.rare and L.RARE .. ", " or "") .. L.LEVEL_SHORT:format(levels(g.beast)), ui.DIM, "LEFT", ui.font("text", 10))
-            ui.str(W - PAD - 50, y + 2, 50, (compared and "+" or "") .. g.value, compared and ui.UP or ns.ScoreColor(g.value), "RIGHT", ui.font("text", 15))
-            ui.str(W - PAD - 50, y + 20, 50, L[ns.ROLES[g.role]], ui.SOFT, "RIGHT", ui.font("text", 10))
-            y = y + ROW
-        end
+local function row(i, g, y, height)
+    local r = rows[i]
+    r.g = g
+    r:SetHeight(height)
+    r:SetPoint("TOPLEFT", 4, -y)
+    r:Show()
+    local c = g.rare and RARE or { 0.78, 0.60, 0.27 }
+    r.ring:SetColorTexture(c[1], c[2], c[3], 1)
+    r.face:SetTexture(ui.familyIcon[g.beast[2]] or 134400)
+end
+local function drawZone(y)
+    ui.str(PAD, y, W - PAD * 2, zone and mapName(zone) or L.TAB_ZONE, ui.GOLD, "LEFT", ui.font("title", 16))
+    ui.str(PAD, y + 20, W - PAD * 2, #list == 0 and L.ZONE_NONE or compared and L.ZONE_BETTER or L.ZONE_BEST, ui.SOFT, "LEFT", ui.font("text", 11))
+    if #list == 0 then return y + 38 end
+    ui.line(y + 40)
+    y = y + 46
+    for i, g in ipairs(list) do
+        row(i, g, y, ROW)
+        ui.str(PAD + 34, y + 4, 128, ns.BeastName(g.id, g.beast), g.rare and RARE or ui.WHITE, "LEFT", ui.font("text", 12))
+        ui.str(PAD + 34, y + 19, 128, (g.rare and L.RARE .. ", " or "") .. L.LEVEL_SHORT:format(levels(g.beast)), ui.DIM, "LEFT", ui.font("text", 10))
+        ui.str(W - PAD - 50, y + 2, 50, (compared and "+" or "") .. g.value, compared and ui.UP or ns.ScoreColor(g.value), "RIGHT", ui.font("text", 15))
+        ui.str(W - PAD - 50, y + 20, 50, L[ns.ROLES[g.role]], ui.SOFT, "RIGHT", ui.font("text", 10))
+        y = y + ROW
     end
-    ui.finish(y + 7)
+    return y
+end
+-- Family first: in the end all its beasts are equal. Below the one to get and its home.
+local function drawGame(y)
+    local level, pet = ns.PlayerLevel(), ns.pet
+    for i, key in ipairs(ns.ROLES) do ui.str(PAD + (i - 1) * TAB, y, TAB, L[key], role == i and ui.GOLD or ui.DIM, "CENTER", ui.font("text", 12)) end
+    ui.str(PAD, y + 20, W - PAD * 2, L.GAME_NOTE, ui.SOFT, "CENTER", ui.font("text", 11))
+    ui.line(y + 40)
+    y = y + 46
+    for i, g in ipairs(ns.BestInGame(role, level, MAX)) do
+        local b = g.beast
+        local mine = pet and pet.family == b[2] and ns.Score(b[2], pet.speed, role, 60) == g.score
+        -- Speed counts in PvP only; for some beasts nobody has confirmed it on a tamed one.
+        local note = mine and L.IS_YOURS or ns.ROLES[role] == "PVP" and b[9] and L.CHIP_MAYBE
+        local info = g.map and read(C_Map.GetMapInfo, g.map)
+        row(i, g, y, TALL)
+        ui.str(PAD + 34, y + 3, 138, ns.FamilyName(b[2]), ui.WHITE, "LEFT", ui.font("text", 12))
+        ui.str(PAD + 34, y + 18, 138, ns.BeastName(g.id, b), g.rare and RARE or ui.SOFT, "LEFT", ui.font("text", 10))
+        ui.str(PAD + 34, y + 30, 176, L.LEVEL_SHORT:format(levels(b)) .. ", " .. (type(info) == "table" and info.name or L.PLACE_UNKNOWN),
+            b[3] <= level and ui.UP or ui.DIM, "LEFT", ui.font("text", 10))
+        ui.str(W - PAD - 40, y + 2, 40, tostring(g.score), ns.ScoreColor(g.score), "RIGHT", ui.font("text", 15))
+        if note then ui.str(W - PAD - 60, y + 18, 60, note, mine and ui.UP or ui.DIM, "RIGHT", ui.font("text", 10)) end
+        y = y + TALL
+    end
+    return y
+end
+local function drawCard()
+    if not card:IsShown() then return end
+    ui.begin(card)
+    ui.fade(3, 3, W - 6, 24, ui.GOLD, 0.14, 0)
+    local half = (W - PAD * 2) / 2
+    for i, key in ipairs({ "TAB_ZONE", "TAB_GAME" }) do
+        local on = (i == 2) == game
+        ui.str(PAD + (i - 1) * half, 9, half, L[key], on and ui.GOLD or ui.DIM, "CENTER", ui.font("text", 12))
+        if on then ui.fade(PAD + (i - 1) * half + 20, 26, half - 40, 1, ui.GOLD, 0.9, 0.9) end
+    end
+    for _, t in ipairs(card.roles) do t:SetShown(game) end
+    for _, r in ipairs(rows) do r:Hide(); r.g = nil end
+    ui.finish((game and drawGame or drawZone)(37) + 7)
 end
 
 -- The list opens towards the middle of the screen, so it never leaves it.
@@ -204,7 +249,14 @@ local function build()
         if type(x) == "number" and type(y) == "number" then ns.db.zonePos = { x, y } end
         ns.PlaceZone()
     end)
-    button:SetScript("OnClick", function() card.pinned = not card:IsShown(); card:SetShown(card.pinned) end)
+    button:SetScript("OnClick", function()
+        card:SetShown(not card:IsShown())
+        if card:IsShown() then
+            -- Nothing better around: straight to the whole game.
+            if #list == 0 then game = true end
+            drawCard()
+        end
+    end)
 
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -226,11 +278,25 @@ local function build()
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
         hl:SetColorTexture(1, 0.82, 0.35, 0.07)
-        r:SetScript("OnEnter", function(self) card.hovered = true; if self.g then tip(self, self.g) end end)
-        r:SetScript("OnLeave", function() card.hovered = false; untip() end)
-        r:SetScript("OnClick", function(self) if self.g then card.pinned = true; openMap(self.g) end end)
+        r:SetScript("OnEnter", function(self) if self.g then tip(self, self.g) end end)
+        r:SetScript("OnLeave", function() untip() end)
+        r:SetScript("OnClick", function(self) if self.g then openMap(self.g) end end)
         rows[i] = r
     end
+    local function tab(x, y, w, act)
+        local t = CreateFrame("Button", nil, card)
+        t:SetSize(w, 20)
+        t:SetPoint("TOPLEFT", x, -y)
+        local hl = t:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 0.82, 0.35, 0.07)
+        t:SetScript("OnClick", function() act(); drawCard() end)
+        return t
+    end
+    local half = (W - PAD * 2) / 2
+    card.tabs, card.roles = {}, {}
+    for i = 1, 2 do card.tabs[i] = tab(PAD + (i - 1) * half, 5, half, function() game = i == 2 end) end
+    for i = 1, #ns.ROLES do card.roles[i] = tab(PAD + (i - 1) * TAB, 33, TAB, function() role = i end) end
     hookMap()
     ns.PlaceZone()
 end
@@ -245,21 +311,8 @@ function ns.PlaceZone()
 end
 function ns.ResetZone() ns.db.zonePos = nil; if button then ns.PlaceZone() end end
 
--- Shows itself for a moment on the first visit to a zone, then leaves the button.
-local function peek()
-    if read(InCombatLockdown) then return end
-    seen[zone] = true
-    card:Show()
-    local function close()
-        if card.pinned then return end
-        if card.hovered then C_Timer.After(3, close) else card:Hide() end
-    end
-    C_Timer.After(12, close)
-end
-
 function ns.UpdateZone()
     local map = ns.db.zone and currentMap() or nil
-    if map ~= zone then selected = nil end
     zone = map
     -- The search looks at every beast, so it runs only when its answer can change.
     local pet, level = ns.pet, ns.PlayerLevel()
@@ -268,15 +321,14 @@ function ns.UpdateZone()
         lastKey = key
         if zone then list, compared = ns.Better(zone, level, pet, MAX) else list = {} end
     end
-    if #list == 0 then
-        if button then button:Hide(); card.pinned = false; card:Hide() end
+    if not ns.db.zone then
+        if button then button:Hide(); card:Hide() end
         return
     end
     if not button then build() end
-    button.count:SetText(#list)
+    button.count:SetText(#list > 0 and #list or "")
     button:Show()
     drawCard()
-    if not seen[zone] and compared and ns.db.peek then peek() end
     pcall(drawPins)
 end
 

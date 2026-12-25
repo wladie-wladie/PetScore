@@ -89,8 +89,8 @@ local function raw(...)
     return sum
 end
 
-local top, bis = {}, {}
-function ns.ResetCache() top, bis = {}, {} end
+local top, bis, sums = {}, {}, {}
+function ns.ResetCache() top, bis, sums = {}, {}, {} end
 
 local function best(role, level)
     local key = role .. ":" .. level
@@ -114,6 +114,20 @@ function ns.Scores(family, speed, level, pet)
     local t = {}
     for i = 1, #ns.ROLES do t[i] = ns.Score(family, speed, i, level, pet) end
     return t
+end
+
+-- All roles together: of two beasts equal in one role the stronger overall is the better one.
+-- A speed nobody has confirmed gives no advantage here.
+local NORMAL_SPEED = 2
+local function total(b, level)
+    local speed = not b[9] and b[5] or NORMAL_SPEED
+    local key = b[2] .. ":" .. speed .. ":" .. level
+    if not sums[key] then
+        local n = 0
+        for i = 1, #ns.ROLES do n = n + ns.Score(b[2], speed, i, level) end
+        sums[key] = n
+    end
+    return sums[key]
 end
 
 -- The same parts in score points, for the explanation in the card.
@@ -156,16 +170,17 @@ function ns.Better(map, level, pet, limit)
         local bad = ns.blocked[id]
         if here and b[3] and b[3] <= level and not (bad == true or type(bad) == "table" and bad[map]) then
             local rare = b[6] >= 2
-            local g = { id = id, beast = b, rare = rare, value = 0, role = 1, scores = ns.Scores(b[2], b[5], level), places = #here }
+            local g = { id = id, beast = b, rare = rare, value = 0, role = 1, scores = ns.Scores(b[2], b[5], level), places = #here, total = total(b, level) }
             for i = 1, #ns.ROLES do
                 local v = mine and g.scores[i] - mine[i] or g.scores[i]
                 if v > g.value then g.value, g.role = v, i end
             end
-            -- The better one stands for its family; of equals the easiest: not elite, more places.
+            -- The better one stands for its family; of equals the stronger overall,
+            -- and only of full equals the easiest: not elite, more places.
             local key = rare and id or "f" .. b[2]
             local o = groups[key]
-            if not o or g.value > o.value or (g.value == o.value and (b[6] < o.beast[6]
-                or (b[6] == o.beast[6] and (g.places > o.places or (g.places == o.places and id < o.id))))) then
+            if not o or g.value > o.value or (g.value == o.value and (g.total > o.total or (g.total == o.total and (b[6] < o.beast[6]
+                or (b[6] == o.beast[6] and (g.places > o.places or (g.places == o.places and id < o.id))))))) then
                 groups[key] = g
             end
         end
@@ -185,6 +200,36 @@ function ns.Better(map, level, pet, limit)
     return list, mine ~= nil
 end
 
+-- The best families of the whole game for a role: level 60, everything trained.
+-- Every family is shown by its best beast: the score in the role, then all roles together.
+-- Only among full equals the one that is easiest to get: tameable now, not elite, friendly land.
+local FINAL, ELITE, RARE, NO_PLACE, LATER = 60, 300, 15, 40, 100
+function ns.BestInGame(role, level, limit)
+    local groups, out = {}, {}
+    for id, b in pairs(ns.beasts) do
+        if b[3] and ns.families[b[2]] and not never(id, b) then
+            local score, sum, g = ns.Score(b[2], b[5], role, FINAL), total(b, FINAL), groups[b[2]]
+            if not g or score > g.score or (score == g.score and sum >= g.total) then
+                local map, cost = ns.BeastMap(b, ns.blocked[id])
+                if not (map and ns.spots[id] and ns.spots[id][map]) then cost = cost + NO_PLACE end
+                cost = cost + (b[3] > level and LATER + b[3] - level or level - b[3])
+                    + ((b[6] == 1 or b[6] == 3) and ELITE or 0) + (b[6] >= 2 and RARE or 0)
+                if not g or score > g.score or sum > g.total or cost < g.cost or (cost == g.cost and id < g.id) then
+                    groups[b[2]] = { id = id, beast = b, rare = b[6] >= 2, score = score, value = score, total = sum, cost = cost, map = map, role = role }
+                end
+            end
+        end
+    end
+    for _, g in pairs(groups) do out[#out + 1] = g end
+    table.sort(out, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        if a.total ~= b.total then return a.total > b.total end
+        return a.id < b.id
+    end)
+    for i = #out, limit + 1, -1 do out[i] = nil end
+    return out
+end
+
 function ns.Spots(id, map)
     local t, out = ns.spots[id] and ns.spots[id][map] or "", {}
     for x, y in t:gmatch("(%d%d%d)(%d%d%d)") do out[#out + 1] = { tonumber(x) / 1000, tonumber(y) / 1000 } end
@@ -195,7 +240,7 @@ function ns.List(role, level, all)
     local t = {}
     for id, b in pairs(ns.beasts) do
         if b[3] and not never(id, b) and (all or b[3] <= level) then
-            t[#t + 1] = { id = id, beast = b, score = ns.Score(b[2], b[5], role, level) }
+            t[#t + 1] = { id = id, beast = b, score = ns.Score(b[2], b[5], role, level), total = total(b, level) }
         end
     end
     local function distance(e)
@@ -204,6 +249,7 @@ function ns.List(role, level, all)
     end
     table.sort(t, function(a, b)
         if a.score ~= b.score then return a.score > b.score end
+        if a.total ~= b.total then return a.total > b.total end
         local x, y = distance(a), distance(b)
         if x ~= y then return x < y end
         return a.id < b.id

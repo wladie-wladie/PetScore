@@ -1,6 +1,6 @@
 local _, ns = ...
 local L = ns.L
-ns.VERSION = "0.9.3"
+ns.VERSION = "0.9.6"
 
 local isSecret = issecretvalue or function() return false end
 
@@ -183,12 +183,13 @@ local HOME = { [1411] = "Horde", [1412] = "Horde", [1413] = "Horde", [1420] = "H
     [1426] = "Alliance", [1429] = "Alliance", [1432] = "Alliance", [1433] = "Alliance", [1436] = "Alliance", [1438] = "Alliance", [1439] = "Alliance" }
 
 -- Best map of a beast for this player and what it costs to go there: here, open to you, hostile, unknown.
-function ns.BeastMap(beast)
+-- blocked: maps where this beast cannot be tamed.
+function ns.BeastMap(beast, blocked)
     local side, here = read(UnitFactionGroup, "player"), C_Map and read(C_Map.GetBestMapForUnit, "player")
     local pick, cost = nil, 200
     for _, map in ipairs(beast[7]) do
         local n = map == here and -3 or (HOME[map] and side and HOME[map] ~= side and 60 or 0)
-        if n < cost then pick, cost = map, n end
+        if n < cost and not (type(blocked) == "table" and blocked[map]) then pick, cost = map, n end
     end
     return pick, cost
 end
@@ -440,7 +441,7 @@ frame:SetScript("OnEvent", guarded(function(_, event, arg, _, spell)
         if ns.db.star == nil then ns.db.star = false end
         if ns.db.target == nil then ns.db.target = true end
         if ns.db.zone == nil then ns.db.zone = true end
-        if ns.db.peek == nil then ns.db.peek = true end
+        ns.db.peek = nil -- setting of 0.9.3 and older
         if type(ns.db.scale) ~= "number" then ns.db.scale = 80 end
         if ns.db.xp == nil then ns.db.xp = true end
         ns.db.families = ns.db.families or {}

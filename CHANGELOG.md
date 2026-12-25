@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.6 (2026-12-25)
+
+- Of beasts with the same score in a role the one that is stronger in all roles together now comes first, in every list. How easy it is to get no longer matters, unless they are equal in everything.
+
+## 0.9.5 (2026-12-25)
+
+- "BIS" next to the zone list: the best pets for every role at level 60, where they live and from which level you can tame them. The button at the minimap is now always there.
+
+## 0.9.4 (2026-12-25)
+
+- The zone list stays closed until you click its button, it no longer opens by itself in a new zone.
+
 ## 0.9.3 (2026-12-25)
 
 - Long ability names no longer run into the note next to them.

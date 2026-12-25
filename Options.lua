@@ -13,7 +13,6 @@ local function switches()
         { "icons", L.ICONS, L.OPT_ICONS, ns.RefreshIcons },
         { "star", L.OPT_STAR_NAME, L.OPT_STAR, ns.RefreshIcons, false },
         { "zone", L.ZONE_CARD, L.OPT_ZONE, ns.UpdateZone },
-        { "peek", L.OPT_PEEK_NAME, L.OPT_PEEK, nil },
         { "xp", L.XP_BAR, L.OPT_XP, ns.UpdateXP },
     }
 end
