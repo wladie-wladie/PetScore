@@ -2,7 +2,7 @@
 ## Title: PetScore
 ## Notes: Rates hunter pets for tanking, damage, solo and PvP, and marks beasts that teach an ability you lack.
 ## Notes-ruRU: Оценивает питомцев охотника для танкования, урона, соло и PvP и отмечает зверей с невыученной способностью.
-## Version: 0.9.0
+## Version: 0.9.1
 ## Category: Hunter
 ## SavedVariables: PetScoreDB
 ## SavedVariablesPerCharacter: PetScoreCharDB

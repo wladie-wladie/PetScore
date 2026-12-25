@@ -1,6 +1,6 @@
 local _, ns = ...
 local L = ns.L
-ns.VERSION = "0.9.0"
+ns.VERSION = "0.9.1"
 
 local isSecret = issecretvalue or function() return false end
 
@@ -97,12 +97,12 @@ function ns.UpdatePet()
     local _, family = read(UnitCreatureFamily, "pet")
     if not (family and ns.families[family]) then return end
     local level = read(UnitLevel, "pet")
-    local pet = { family = family, speed = 2, ranks = {}, level = type(level) == "number" and level or ns.PlayerLevel() }
+    local pet = { family = family, speed = 2, ranks = {}, has = {}, learning = {}, level = type(level) == "number" and level or ns.PlayerLevel() }
     for id in pairs(petSpells()) do
         pet.known = true
         if ns.speedSpells[id] then pet.speed = ns.speedSpells[id] end
         local r = ns.ranks[id]
-        if r then pet.ranks[r[1]] = math.max(pet.ranks[r[1]] or 0, r[2]) end
+        if r then pet.has[id] = true; pet.ranks[r[1]] = math.max(pet.ranks[r[1]] or 0, r[2]) end
     end
     ns.pet = pet
 end
@@ -114,23 +114,27 @@ function ns.UpdateKnown()
     local known = {}
     for id, r in pairs(ns.ranks) do
         local yes = ns.char.known[id]
+        local has = ns.pet and ns.pet.has[id]
         if not yes and r[4] > 0 then
             yes = read(IsPlayerSpell, r[4]) or (C_SpellBook and read(C_SpellBook.IsSpellKnown, r[4]))
         end
         if yes then
             ns.char.known[id] = true
             known[r[1]] = math.max(known[r[1]] or 0, r[2])
+        elseif has then ns.pet.learning[id] = true
         end
     end
     ns.known = known
 end
 
 -- "PET": new and usable by the active pet, "NEW": new for other families,
+-- "LEARNING": the active pet has it, the hunter picks it up after some fights,
 -- "KNOWN": learned, "LOWER": a higher rank is learned.
 function ns.TeachStatus(spellID)
     local r = ns.ranks[spellID]
     if ns.char.known[spellID] then return "KNOWN" end
     if (ns.known[r[1]] or 0) > r[2] then return "LOWER" end
+    if ns.pet and ns.pet.has[spellID] then return "LEARNING" end
     local users = ns.users[r[1]]
     if ns.pet and (not users or users[ns.pet.family]) then return "PET" end
     return "NEW"
@@ -248,6 +252,7 @@ end
 
 -- Nameplate icons -----------------------------------------------------------------
 local icons = {}
+local plateUnits = {} -- every nameplate on the screen, kept from its own events
 local function hideIcon(unit)
     if icons[unit] then icons[unit]:Hide(); icons[unit] = nil end
 end
@@ -314,11 +319,7 @@ local function showIcon(unit)
 end
 local function refreshIcons()
     for unit in pairs(icons) do hideIcon(unit) end
-    local plates = C_NamePlate and read(C_NamePlate.GetNamePlates)
-    for _, plate in ipairs(type(plates) == "table" and plates or {}) do
-        local unit = plate.namePlateUnitToken
-        if unit and not isSecret(unit) then showIcon(unit) end
-    end
+    for unit in pairs(plateUnits) do showIcon(unit) end
 end
 
 ns.RefreshIcons = refreshIcons
@@ -401,15 +402,28 @@ end
 function PetScore_OnCompartmentClick() ns.ToggleWindow() end
 
 local function update()
-    ns.UpdateXP(); ns.UpdatePet(); ns.TameFinished(); ns.UpdateKnown(); refreshIcons(); ns.UpdateTarget(); ns.UpdateZone()
+    ns.UpdateXP(); ns.UpdatePet(); ns.TameFinished(); ns.UpdateKnown(); refreshIcons(); ns.UpdateTarget(); ns.UpdateZone(); ns.RefreshCard()
     if ns.RefreshWindow then ns.RefreshWindow() end
 end
-local queued
+-- Waits for the last event of a burst, then looks once more: the pet's spellbook and the
+-- hunter's new ability can both arrive a few seconds after the event that announces them.
+local wave = 0
 local function queue()
-    if queued then return end
-    queued = true
-    -- The pet's spellbook is empty for a moment after it appears.
-    C_Timer.After(1.5, function() queued = false; guarded(update)() end)
+    wave = wave + 1
+    local mine = wave
+    for _, delay in ipairs({ 0.7, 4 }) do
+        C_Timer.After(delay, function() if mine == wave then guarded(update)() end end)
+    end
+end
+
+-- "You have learned ..." links the hunter's own spell: known at once, no waiting.
+local byHunterSpell = {}
+for id, r in pairs(ns.ranks) do if r[4] > 0 then byHunterSpell[r[4]] = id end end
+local function learned(message)
+    for id in message:gmatch("|Hspell:(%d+)") do
+        local rank = byHunterSpell[tonumber(id)]
+        if rank then ns.char.known[rank] = true end
+    end
 end
 
 local frame = CreateFrame("Frame")
@@ -433,7 +447,7 @@ frame:SetScript("OnEvent", guarded(function(_, event, arg, _, spell)
         ns.ApplySeen()
         if not isHunter() then return end
         guarded(ns.BuildOptions)()
-        for _, e in ipairs({ "UNIT_PET", "SPELLS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
+        for _, e in ipairs({ "UNIT_PET", "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PET_BAR_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
             "CHAT_MSG_SYSTEM", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
             "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "MODIFIER_STATE_CHANGED",
             "PLAYER_TARGET_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "UNIT_PET_EXPERIENCE", "UNIT_LEVEL", "PET_UI_UPDATE" }) do
@@ -441,15 +455,17 @@ frame:SetScript("OnEvent", guarded(function(_, event, arg, _, spell)
         end
         update()
         print_(L.LOADED)
-    elseif event == "NAME_PLATE_UNIT_ADDED" then showIcon(arg)
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        if not isSecret(arg) and arg then plateUnits[arg] = true; showIcon(arg) end
     elseif event == "PLAYER_TARGET_CHANGED" then ns.UpdateTarget()
     elseif event == "UNIT_PET_EXPERIENCE" or event == "PET_UI_UPDATE" then ns.UpdateXP()
     elseif event == "UNIT_LEVEL" then
         if arg == "pet" or arg == "player" then ns.UpdateXP() end
     elseif event == "MODIFIER_STATE_CHANGED" then ns.RefreshCard()
-    elseif event == "NAME_PLATE_UNIT_REMOVED" then hideIcon(arg)
+    elseif event == "NAME_PLATE_UNIT_REMOVED" then
+        if not isSecret(arg) and arg then plateUnits[arg] = nil; hideIcon(arg) end
     elseif event == "CHAT_MSG_SYSTEM" then
-        if not isSecret(arg) and type(arg) == "string" and arg:find("|Hspell:", 1, true) then queue() end
+        if not isSecret(arg) and type(arg) == "string" and arg:find("|Hspell:", 1, true) then learned(arg); guarded(update)(); queue() end
     elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
         if arg == "player" and not isSecret(spell) then ns.TameStarted(spell) end
     elseif event == "UNIT_PET" then

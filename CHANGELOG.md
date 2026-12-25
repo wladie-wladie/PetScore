@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 (2026-12-25)
+
+- A newly learned ability shows on all beasts at once, an update could be missed before.
+- An ability your fresh tame has but you do not know yet is marked "learning".
+
 ## 0.9.0 (2026-12-25)
 
 - Settings under Options > AddOns > PetScore: every part on or off, size of the target card, reset of the positions. `/petscore options` opens them.

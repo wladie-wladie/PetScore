@@ -13,7 +13,8 @@ local GLOW = "Interface\\Buttons\\UI-ActionButton-Border"
 local FAMILY_ICON = { [1] = 132203, [2] = 132185, [3] = 132196, [4] = 132183, [5] = 132184, [6] = 132187, [7] = 132200,
     [8] = 132186, [9] = 132189, [11] = 132193, [12] = 132198, [20] = 132195, [21] = 132199, [24] = 132182, [25] = 132190,
     [26] = 132192, [27] = 132202, [319] = 458223 }
-local STATUS = { PET = { "CHIP_NEW", UP }, NEW = { "CHIP_OTHER", OTHER }, KNOWN = { "CHIP_KNOWN", DIM }, LOWER = { "CHIP_LOWER", DIM } }
+local STATUS = { PET = { "CHIP_NEW", UP }, NEW = { "CHIP_OTHER", OTHER }, KNOWN = { "CHIP_KNOWN", DIM }, LOWER = { "CHIP_LOWER", DIM },
+    LEARNING = { "CHIP_LEARNING", { 0.45, 0.68, 1 } } }
 
 -- Item quality colors: every player already reads them.
 function ns.ScoreColor(s)
@@ -247,6 +248,15 @@ local function draw(which, detailed)
         local new = st[2] ~= DIM
         y = ability(y, id, ns.SpellLabel(id), new and WHITE or DIM, new and st[2], (new or detailed) and L[st[1]], detailed)
         if ns.ranks[id][1] == own then own = nil end
+    end
+    -- A fresh tame: what the hunter is still picking up from the own pet.
+    if d.kind == "OWN" and ns.pet then
+        for id in pairs(ns.pet.learning) do
+            y = ability(y, id, ns.SpellLabel(id), WHITE, STATUS.LEARNING[2], L.CHIP_LEARNING, detailed)
+            str(PAD + 29, y - 5, W - PAD * 2 - 29, L.LEARN_HOW, SOFT, "LEFT", font("text", 10))
+            y = y + 14
+            if ns.ranks[id][1] == own then own = nil end
+        end
     end
     local missing = d.kind == "OWN" and ns.Missing() or {}
     for _, m in ipairs(missing) do

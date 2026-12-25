@@ -9,6 +9,7 @@ local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local button, card, rows = nil, nil, {}
 local zone, list, compared, selected = nil, {}, false, nil
 local seen = {}
+local lastKey
 
 -- The zone the player is in; caves and houses belong to the zone around them.
 local function currentMap()
@@ -260,7 +261,13 @@ function ns.UpdateZone()
     local map = ns.db.zone and currentMap() or nil
     if map ~= zone then selected = nil end
     zone = map
-    if zone then list, compared = ns.Better(zone, ns.PlayerLevel(), ns.pet, MAX) else list = {} end
+    -- The search looks at every beast, so it runs only when its answer can change.
+    local pet, level = ns.pet, ns.PlayerLevel()
+    local key = table.concat({ zone or 0, level, pet and pet.family or 0, pet and pet.speed or 0, ns.SeenCount() }, ":")
+    if key ~= lastKey then
+        lastKey = key
+        if zone then list, compared = ns.Better(zone, level, pet, MAX) else list = {} end
+    end
     if #list == 0 then
         if button then button:Hide(); card.pinned = false; card:Hide() end
         return

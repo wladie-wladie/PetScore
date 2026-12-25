@@ -144,6 +144,17 @@ X('units.nameplate8=nil units.player.level=19')
 X('units.target={level=19,fam=4,fname="Медведь",speed=2,controlled=true} playerSpells={}'); ns.char.known=L.table(); ev('SPELLS_CHANGED'); ev('PLAYER_TARGET_CHANGED'); err(); assert 'не точно' in tt()
 X('units.target=nil'); ev('PLAYER_TARGET_CHANGED')
 m=ns.Teacher([i for i,r in ns.ranks.items() if r[1]=='swipe' and r[2]==1][0],19); print('swipe 1 teacher',m,list(ns.beasts[m].values())[:4],list(ns.beasts[m][7].values()),dict(ns.spots[m]))
+# tame a beast, learn from it: every other beast has to follow
+X('units.player.level=19 units.pet=nil pets={} playerSpells={}'); ns.char.known=L.table(); ev('UNIT_PET','player')
+X('units.nameplate5={id=1797,level=12,fam=4,fname="Медведь"} units.target={id=1797,level=12,fam=4,fname="Медведь"}'); ev('NAME_PLATE_UNIT_ADDED','nameplate5'); ev('PLAYER_TARGET_CHANGED'); err()
+sw=1264494; ic=lambda:bool(sh(5) and L.eval('plates.nameplate5.PetScoreIcon.icon.shown')); assert ic() and 'новое' in tt() or 'для других' in tt()
+X('units.pet={level=12,fam=4,fname="Медведь",controlled=true} pets={2649,1264494}'); ev('UNIT_PET','player'); err(); assert not ic() and 'изучается' in tt(), tt()
+X('units.target=units.pet'); ev('PLAYER_TARGET_CHANGED'); err(); print('own learning',tt()); assert 'изучается' in tt()
+X('units.target={id=1797,level=12,fam=4,fname="Медведь"}'); ev('PLAYER_TARGET_CHANGED'); ev('CHAT_MSG_SYSTEM','Вы выучили: |cff71d5ff|Hspell:1264727:0|h[Размах]|h|r.'); err(); assert ns.char.known[sw] and 'изучается' not in tt() and not ic()
+X('units.pet={level=12,fam=2,fname="Кошка",controlled=true} pets={2649}'); ev('UNIT_PET','player'); assert not ic(), 'learned stays learned with another pet'
+# a burst: the late event wins, nothing is lost
+X('local q={} Q=q C_Timer.After=function(d,f) q[#q+1]={d,f} end'); ev('SPELLS_CHANGED'); X('playerSpells[17255+0]=true playerSpells[17263]=true'); ev('SPELLS_CHANGED'); X('for _,x in ipairs(Q) do x[2]() end C_Timer.After=function(_,f) f() end'); err(); assert ns.char.known[17256]
+X('units.nameplate5=nil units.target=nil'); ev('NAME_PLATE_UNIT_REMOVED','nameplate5'); ev('PLAYER_TARGET_CHANGED')
 # zone list: beasts of the map that beat the pet, rare ones included
 X('''MAP=1413 C_Map.GetBestMapForUnit=function() return MAP end C_Map.GetPlayerMapPosition=function() return {GetXY=function() return .5,.4 end} end
 hooksecurefunc=function(t,k,f) local o=t[k] t[k]=function(...) o(...) f(...) end end
