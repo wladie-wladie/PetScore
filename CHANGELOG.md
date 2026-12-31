@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.7 (2026-12-31)
+
+- Pet data updated: 0 new beasts, 0 speed and 0 ability corrections.
+
 ## 0.9.6 (2026-12-25)
 
 - Of beasts with the same score in a role the one that is stronger in all roles together now comes first, in every list. How easy it is to get no longer matters, unless they are equal in everything.
