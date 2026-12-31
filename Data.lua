@@ -3,7 +3,7 @@
 -- and Forever Hunter Pets (c) 2026 Elmar Hoefinghoff, both MIT. See LICENSES.txt.
 local _, ns = ...
 
-ns.DATA_DATE = "2026-12-25"
+ns.DATA_DATE = "2026-12-31"
 
 -- [spellID] = { ability key, rank, pet level, hunter spell ID }
 ns.ranks = {
@@ -213,7 +213,7 @@ ns.beasts = {
   [930] = { "Black Widow Hatchling", 3, 20, 25, 2, 0, { 1431 }, { 1265878 } },
   [949] = { "Carrion Recluse", 3, 25, 26, 2, 0, { 1431 }, { 1265878 }, true },
   [976] = { "Kurzen War Tiger", 2, 32, 33, 1.3, 0, { 1434 }, { 23099 } },
-  [977] = { "Kurzen War Panther", 2, 32, 33, 1.3, 0, { 1434 }, {  }, true },
+  [977] = { "Kurzen War Panther", 2, 32, 33, 1.3, 0, { 1434 }, {  } },
   [995] = { "Nahr'ek's Pack", 1, nil, nil, nil, 0, {  }, {  } },
   [1015] = { "Highland Raptor", 11, 23, 24, 2, 0, { 1437 }, { 1265066 } },
   [1016] = { "Highland Lashtail", 11, 24, 25, 2, 0, { 1437 }, { 1265066 } },
@@ -949,6 +949,7 @@ ns.beasts = {
 ns.blocked = {
   [199] = { [1429] = true },
   [416] = { [1426] = true },
+  [1765] = { [1420] = true },
   [1860] = { [1453] = true },
   [2349] = { [1416] = true, [1421] = true },
   [2351] = { [1416] = true },
@@ -964,9 +965,10 @@ ns.blocked = {
   [5921] = { [1426] = true },
   [6250] = { [1436] = true },
   [6412] = { [1437] = true },
-  [8996] = { [1411] = true },
+  [8996] = { [1411] = true, [1437] = true },
   [10928] = { [1434] = true },
   [11871] = { [1454] = true },
+  [14865] = true,
   [248463] = { [1429] = true },
   [256108] = { [2521] = true },
   [256518] = { [2521] = true },
